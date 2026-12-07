@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>THE REAL LIFE 2.0</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#101722;color:white;font-family:Arial}
+canvas{display:block}
+#menu{position:fixed;inset:0;z-index:5;background:linear-gradient(130deg,#101827,#24445a);display:grid;place-items:center}
+.panel{background:#101a2beF;border:1px solid #ffffff30;border-radius:18px;padding:22px;backdrop-filter:blur(12px)}
+.menu{width:min(90%,430px)}
+h1{font-size:45px;margin:0;color:white}
+h1 span{color:#58d7ff}
+button,select,input{font:inherit}
+button{background:#263e58;color:white;border:1px solid #ffffff35;border-radius:11px;padding:13px;cursor:pointer}
+button:active{background:#347ca5}
+.primary{background:#087eb1}
+.buttons{display:grid;gap:10px;margin-top:24px}
+#hud{display:none;position:fixed;inset:0;pointer-events:none}
+#stats{position:absolute;top:10px;left:10px;display:flex;gap:7px;flex-wrap:wrap}
+.stat{background:#101b2cdd;padding:10px;border-radius:10px;font-size:12px}
+#mission{position:absolute;top:60px;left:10px;padding:12px;background:#101b2cdd;border-radius:10px}
+#controls{position:absolute;bottom:15px;right:12px;display:grid;grid-template-columns:repeat(2,65px);gap:8px;pointer-events:auto}
+#controls button{height:57px;font-size:12px;padding:3px}
+#joy{position:absolute;bottom:20px;left:20px;width:125px;height:125px;border-radius:50%;background:#ffffff25;border:2px solid #ffffff55;pointer-events:auto}
+#stick{position:absolute;left:35px;top:35px;width:52px;height:52px;border-radius:50%;background:#ffffffaa}
+#dialog,#pause,#creator{display:none;position:fixed;inset:0;z-index:10;background:#000a;place-items:center;padding:15px}
+.dialog{width:min(92%,480px)}
+.dialog p{line-height:1.5;color:#d9e7f2}
+.row{display:flex;gap:8px;margin:10px 0;align-items:center}
+.row label{width:95px;font-size:13px}
+.row input,.row select{flex:1;min-width:0;background:#24374a;color:white;padding:10px;border-radius:8px;border:1px solid #ffffff44}
+#prompt{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);background:#101b2cdd;padding:12px;border-radius:10px;display:none}
+#map{position:absolute;right:10px;top:10px;width:110px;height:110px;background:#142b36;border-radius:12px;border:1px solid white}
+@media(min-width:800px){#joy{display:none}#controls{grid-template-columns:repeat(3,70px)}}
+</style>
+</head>
+<body>
+<div id="menu">
+ <div class="menu panel">
+  <h1>THE REAL<br>LIFE <span>2.0</span></h1>
+  <p>OPEN WORLD LIFE SIMULATOR</p>
+  <div class="buttons">
+   <button class="primary" onclick="showCreator()">НОВАЯ ИГРА</button>
+   <button onclick="showCreator()">ПРОДОЛЖИТЬ</button>
+  </div>
+  <p>WASD — движение · Мышь — камера · E — действие</p>
+ </div>
+</div>
+
+<div id="creator">
+ <div class="dialog panel">
+  <h2>Создание персонажа</h2>
+  <div class="row"><label>Имя</label><input id="name" value="Алекс"></div>
+  <div class="row"><label>Причёска</label>
+   <select id="hair">
+    <option>Короткая</option><option>Ёжик</option>
+    <option>Длинная</option><option>Кудрявая</option>
+    <option>Лысый</option>
+   </select>
+  </div>
+  <div class="row"><label>Борода</label>
+   <select id="beard">
+    <option>Нет</option><option>Щетина</option>
+    <option>Короткая</option><option>Густая</option>
+    <option>Усы</option>
+   </select>
+  </div>
+  <div class="row"><label>Одежда</label>
+   <select id="clothes">
+    <option value="#286da9">Синяя куртка</option>
+    <option value="#222222">Чёрная футболка</option>
+    <option value="#a83232">Красная толстовка</option>
+    <option value="#38814b">Зелёная куртка</option>
+   </select>
+  </div>
+  <button class="primary" onclick="startGame()">НАЧАТЬ ИГРУ</button>
+ </div>
+</div>
+
+<div id="hud">
+ <div id="stats">
+  <div class="stat">АМСТЕРДАМ</div>
+  <div class="stat" id="time">08:00</div>
+  <div class="stat" id="cash">$250</div>
+  <div class="stat">ЗДОРОВЬЕ 100%</div>
+ </div>
+ <div id="mission">ЗАДАНИЕ<br><span id="task">Найди работу</span></div>
+ <canvas id="map" width="220" height="220"></canvas>
+ <div id="joy"><div id="stick"></div></div>
+ <div id="controls">
+  <button onclick="interact()">ДЕЙСТВИЕ<br>[E]</button>
+  <button onclick="useCar()">МАШИНА<br>[F]</button>
+  <button onclick="keys.ShiftLeft=true">БЕГ</button>
+  <button onclick="openMap()">КАРТА<br>[M]</button>
+  <button onclick="talk()">ГОВОРИТЬ</button>
+  <button onclick="pauseGame()">ПАУЗА</button>
+ </div>
+ <div id="prompt"></div>
+</div>
+
+<div id="dialog">
+ <div class="dialog panel">
+  <h2 id="speaker">Житель</h2>
+  <p id="words"></p>
+  <button onclick="nextTalk()">ДАЛЕЕ</button>
+  <button onclick="closeTalk()">ЗАКРЫТЬ</button>
+ </div>
+</div>
+
+<div id="pause">
+ <div class="dialog panel">
+  <h2>Пауза</h2>
+  <button onclick="pauseGame()">ПРОДОЛЖИТЬ</button>
+  <button onclick="location.reload()">ГЛАВНОЕ МЕНЮ</button>
+ </div>
+</div>
+
+<div id="mapScreen" style="display:none;position:fixed;inset:0;background:#101722ee;z-index:8;padding:20px">
+ <h2>Карта города</h2>
+ <button onclick="closeMap()">ЗАКРЫТЬ</button>
+ <p>Центр — твоя позиция. Жёлтые отметки — здания.</p>
+</div>
+
+<div id="prompt"></div>
+<div id="game"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+let scene,camera,renderer;
+let player,npcs=[],buildings=[],cars=[];
+let keys={},running=false,paused=false;
+let yaw=0,pitch=.2;
+let joyX=0,joyY=0;
+let money=250,minutes=480;
+let inside=false,oldPosition;
+let currentTalk=[],talkIndex=0;
+let driving=null;
+
+function showCreator(){
+ document.getElementById('creator').style.display='grid';
+}
+function startGame(){
+ document.getElementById('creator').style.display='none';
+ document.getElementById('menu').style.display='none';
+ document.getElementById('hud').style.display='block';
+ if(!scene)init();
+ running=true;
+}
+
+function material(color){
+ return new THREE.MeshStandardMaterial({color,roughness:.8});
+}
+function block(w,h,d,color,x,y,z,parent=scene){
+ let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));
+ o.position.set(x,y,z);
+ o.castShadow=true;
+ o.receiveShadow=true;
+ parent.add(o);
+ return o;
+}
+function sphere(r,color,x,y,z,parent=scene){
+ let o=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),material(color));
+ o.position.set(x,y,z);
+ o.castShadow=true;
+ parent.add(o);
+ return o;
+}
+
+function createPerson(group,color='#286da9',npc=false){
+ let shirt=block(.8,1,.4,color,0,1.4,0,group);
+ block(.28,.8,.3,'#252d38',-.22,.5,0,group);
+ block(.28,.8,.3,'#252d38',.22,.5,0,group);
+ let head=sphere(.3,'#d7a47d',0,2.2,0,group);
+ sphere(.055,'#171717',-.12,2.25,.27,group);
+ sphere(.055,'#171717',.12,2.25,.27,group);
+ block(.35,.15,.35,'#25180e',0,2.45,0,group);
+ block(.16,.7,.2,color,-.53,1.4,0,group);
+ block(.16,.7,.2,color,.53,1.4,0,group);
+ return {head,shirt};
+}
+
+function init(){
+ scene=new THREE.Scene();
+ scene.background=new THREE.Color('#9bc4d8');
+ scene.fog=new THREE.Fog('#9bc4d8',70,240);
+
+ camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+ renderer=new THREE.WebGLRenderer({antialias:true});
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+ renderer.shadowMap.enabled=true;
+ document.getElementById('game').appendChild(renderer.domElement);
+
+ scene.add(new THREE.HemisphereLight('#ffffff','#66715b',2));
+ let sun=new THREE.DirectionalLight('#fff0d0',2);
+ sun.position.set(-40,80,40);
+ sun.castShadow=true;
+ scene.add(sun);
+
+ block(260,.5,260,'#527951',0,-.3,0);
+
+ // Дороги
+ for(let i=-5;i<=5;i++){
+  block(8,.08,250,'#343c43',i*24,.01,0);
+  block(250,.08,8,'#343c43',0,.02,i*24);
+ }
+
+ // Здания
+ for(let x=-5;x<=5;x++){
+  for(let z=-5;z<=5;z++){
+   if(Math.abs(x)<1&&Math.abs(z)<1)continue;
+   let h=12+Math.random()*22;
+   let px=x*24+5,pz=z*24+5;
+   let colors=['#c7bca9','#aebfc2','#9baab0','#d3c7b7'];
+   let b=block(12,h,12,colors[Math.floor(Math.random()*4)],px,h/2,pz);
+   b.userData={x:px,z:pz,type:'building'};
+   buildings.push(b);
+   for(let y=3;y<h;y+=4){
+    for(let wx=-4;wx<=4;wx+=4){
+     block(2,1.5,.08,'#78a9bd',px+wx,y,pz+6.05);
+    }
+   }
+   block(2,2,.15,'#352b25',px,1,pz+6.1);
+  }
+ }
+
+ // Главный герой
+ player=new THREE.Group();
+ scene.add(player);
+ createPerson(player,document.getElementById('clothes').value);
+
+ player.position.set(0,0,12);
+
+ // NPC
+ for(let i=0;i<30;i++){
+  let g=new THREE.Group();
+  scene.add(g);
+  let colors=['#9d4942','#367451','#78649b','#b58c42','#397c9b'];
+  createPerson(g,colors[i%colors.length],true);
+  let a=Math.random()*Math.PI*2;
+  let r=30+Math.random()*95;
+  g.position.set(Math.cos(a)*r,0,Math.sin(a)*r);
+  npcs.push({g,a,r,speed:.2+Math.random()*.4});
+ }
+
+ // Машины
+ for(let i=0;i<10;i++){
+  let g=new THREE.Group();
+  scene.add(g);
+  block(2.2,.7,4,['#b33a35','#eeeeee','#315b91','#d4a12d'][i%4],0,.7,0,g);
+  block(1.7,.7,2,'#83adbb',0,1.35,0,g);
+  g.position.set(i*12-55,0,40);
+  cars.push(g);
+ }
+
+ animate();
+}
+
+function blocked(x,z){
+ for(let b of buildings){
+  if(Math.abs(x-b.position.x)<6.7&&Math.abs(z-b.position.z)<6.7)return true;
+ }
+ return false;
+}
+
+function move(dx,dz){
+ let nx=player.position.x+dx;
+ let nz=player.position.z+dz;
+ if(!blocked(nx,player.position.z))player.position.x=nx;
+ if(!blocked(player.position.x,nz))player.position.z=nz;
+}
+
+function update(dt){
+ if(!running||paused)return;
+ minutes+=dt*1.5;
+ if(minutes>=1440)minutes=0;
+ document.getElementById('time').textContent=
+ String(Math.floor(minutes/60)).padStart(2,'0')+':'+
+ String(Math.floor(minutes%60)).padStart(2,'0');
+
+ let f=(keys.KeyW||keys.ArrowUp?1:0)-
+       (keys.KeyS||keys.ArrowDown?1:0)-joyY;
+ let s=(keys.KeyD||keys.ArrowRight?1:0)-
+       (keys.KeyA||keys.ArrowLeft?1:0)+joyX;
+ let speed=(keys.ShiftLeft||keys.ShiftRight?9:5)*dt;
+
+ if(!driving){
+  let dx=(Math.sin(yaw)*f+Math.cos(yaw)*s)*speed;
+  let dz=(Math.cos(yaw)*f-Math.sin(yaw)*s)*speed;
+  move(dx,dz);
+  if(Math.abs(f)+Math.abs(s)>.1){
+   player.rotation.y=Math.atan2(dx,dz);
+  }
+  camera.position.set(
+   player.position.x-Math.sin(yaw)*8,
+   4.5+pitch*4,
+   player.position.z-Math.cos(yaw)*8
+  );
+  camera.lookAt(player.position.x,1.5,player.position.z);
+ }else{
+  let c=driving;
+  c.rotation.y+=s*dt*1.5;
+  c.position.x+=Math.sin(c.rotation.y)*f*speed*1.7;
+  c.position.z+=Math.cos(c.rotation.y)*f*speed*1.7;
+  camera.position.set(c.position.x-Math.sin(c.rotation.y)*9,6,c.position.z-Math.cos(c.rotation.y)*9);
+  camera.lookAt(c.position.x,1,c.position.z);
+ }
+
+ npcs.forEach(n=>{
+  if(Math.random()<.003)n.a+=(Math.random()-.5)*2;
+  n.g.position.x=Math.cos(n.a)*n.r;
+  n.g.position.z=Math.sin(n.a)*n.r;
+  n.g.rotation.y=-n.a;
+ });
+
+ cars.forEach(c=>{
+  if(c!==driving)c.position.x+=Math.sin(performance.now()*.0003+c.position.z)*dt*2;
+ });
+
+ let closest=null,dist=999;
+ [...npcs.map(n=>({g:n.g,type:'npc'})),
+  ...buildings.map(b=>({g:b,type:'building'})),
+  ...cars.map(c=>({g:c,type:'car'}))].forEach(o=>{
+   let d=player.position.distanceTo(o.g.position);
+   if(d<dist){dist=d;closest=o}
+  });
+ let p=document.getElementById('prompt');
+ if(closest&&dist<5){
+  p.style.display='block';
+  p.textContent=closest.type==='npc'?'E — поговорить':
+   closest.type==='car'?'F — сесть в машину':'E — войти';
+  window.near=closest;
+ }else{
+  p.style.display='none';window.near=null;
+ }
+ drawMap();
+}
+
+function interact(){
+ if(!running)return;
+ if(inside){
+  scene.remove(window.room);
+  player.position.copy(oldPosition);
+  inside=false;
+  return;
+ }
+ let n=window.near;
+ if(!n){toast('Подойди ближе к объекту');return}
+ if(n.type==='npc'){talk();return}
+ if(n.type==='building'){enterBuilding(n.g);return}
+}
+
+function enterBuilding(b){
+ oldPosition=player.position.clone();
+ inside=true;
+ player.position.set(0,0,0);
+ let room=new THREE.Group();
+ window.room=room;
+ scene.add(room);
+ block(18,.3,18,'#8e8272',0,-.2,0,room);
+ block(18,6,.3,'#d0c3ae',0,3,-9,room);
+ block(.3,6,18,'#d0c3ae',-9,3,0,room);
+ block(.3,6,18,'#d0c3ae',9,3,0,room);
+ block(18,.3,18,'#b9b2a7',0,6,0,room);
+ block(4,1,.8,'#694c37',-3,.6,-3,room);
+ toast('Ты вошёл в здание. Нажми E для выхода.');
+}
+
+function toast(t){
+ let p=document.getElementById('prompt');
+ p.style.display='block';p.textContent=t;
+ setTimeout(()=>p.style.display='none',2000);
+}
+
+function talk(){
+ currentTalk=[
+  ['Житель','Привет! Ты недавно приехал в наш город?'],
+  ['Житель','Здесь много возможностей. Попробуй найти работу.'],
+  ['Ты','Спасибо! Я как раз собираюсь это сделать.']
+ ];
+ talkIndex=0;showTalk();
+}
+function showTalk(){
+ document.getElementById('speaker').textContent=currentTalk[talkIndex][0];
+ document.getElementById('words').textContent=currentTalk[talkIndex][1];
+ document.getElementById('dialog').style.display='grid';
+ paused=true;
+}
+function nextTalk(){
+ talkIndex++;
+ if(talkIndex>=currentTalk.length){closeTalk();return}
+ showTalk();
+}
+function closeTalk(){
+ document.getElementById('dialog').style.display='none';
+ paused=false;
+}
+
+function useCar(){
+ if(driving){
+  player.visible=true;
+  player.position.copy(driving.position);
+  player.position.x+=3;
+  driving=null;
+  return;
+ }
+ let car=cars.find(c=>player.position.distanceTo(c.position)<6);
+ if(!car){toast('Подойди к машине');return}
+ driving=car;
+ player.visible=false;
+}
+function pauseGame(){
+ paused=!paused;
+ document.getElementById('pause').style.display=paused?'grid':'none';
+}
+function openMap(){
+ document.getElementById('mapScreen').style.display='block';
+ paused=true;
+}
+function closeMap(){
+ document.getElementById('mapScreen').style.display='none';
+ paused=false;
+}
+
+function drawMap(){
+ let c=document.getElementById('map').getContext('2d');
+ c.fillStyle='#19313c';c.fillRect(0,0,220,220);
+ c.strokeStyle='#87999b';c.lineWidth=7;
+ for(let i=0;i<220;i+=44){
+  c.beginPath();c.moveTo(i,0);c.lineTo(i,220);c.stroke();
+  c.beginPath();c.moveTo(0,i);c.lineTo(220,i);c.stroke();
+ }
+ c.fillStyle='#62dfff';
+ c.beginPath();c.arc(110+player.position.x,110+player.position.z,6,0,7);c.fill();
+}
+
+function animate(){
+ requestAnimationFrame(animate);
+ let dt=Math.min(.05,clock.getDelta());
+ update(dt);
+ renderer.render(scene,camera);
+}
+let clock=new THREE.Clock();
+
+window.addEventListener('keydown',e=>{
+ keys[e.code]=true;
+ if(e.code==='KeyE')interact();
+ if(e.code==='KeyF')useCar();
+ if(e.code==='KeyM')openMap();
+ if(e.code==='Escape')pauseGame();
+});
+window.addEventListener('keyup',e=>keys[e.code]=false);
+window.addEventListener('resize',()=>{
+ if(!camera)return;
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+
+// Управление камерой мышью
+let mouse=false,lastX=0,lastY=0;
+document.addEventListener('pointerdown',e=>{
+ if(e.clientX>innerWidth*.4){mouse=true;lastX=e.clientX;lastY=e.clientY}
+});
+document.addEventListener('pointermove',e=>{
+ if(!mouse)return;
+ yaw-=(e.clientX-lastX)*.006;
+ pitch=Math.max(-.1,Math.min(.8,pitch+(e.clientY-lastY)*.003));
+ lastX=e.clientX;lastY=e.clientY;
+});
+document.addEventListener('pointerup',()=>mouse=false);
+
+// Мобильный джойстик
+let joy=document.getElementById('joy');
+let stick=document.getElementById('stick');
+let joyId=null;
+joy.addEventListener('pointerdown',e=>{
+ joyId=e.pointerId;joy.setPointerCapture(joyId);joyMove(e);
+});
+joy.addEventListener('pointermove',e=>{
+ if(e.pointerId===joyId)joyMove(e);
+});
+function joyMove(e){
+ let r=joy.getBoundingClientRect();
+ let x=e.clientX-r.left-62.5;
+ let y=e.clientY-r.top-62.5;
+ let l=Math.hypot(x,y),max=38;
+ if(l>max){x=x/l*max;y=y/l*max}
+ joyX=x/max;joyY=y/max;
+ stick.style.transform=`translate(${x}px,${y}px)`;
+}
+function joyEnd(){
+ joyId=null;joyX=joyY=0;
+ stick.style.transform='translate(0,0)';
+}
+joy.addEventListener('pointerup',joyEnd);
+joy.addEventListener('pointercancel',joyEnd);
+</script>
+</body>
+</html>
